@@ -9,10 +9,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	// "strings"
-	// "github.com/yuin/goldmark"
-	// "github.com/yuin/goldmark/text"
-	// "github.com/yuin/goldmark/ast"
+
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/text"
 )
 
 const (
@@ -23,16 +23,11 @@ const (
 
 type Kind int
 
-const (
-	Heading Kind = iota
-	BlockQuote
-	Paragraph
-)
 
 type Section struct{
-	kind int
+	id string
 	level int
-	text string
+	text []string
 }
 
 type Blog map[string]Section
@@ -49,7 +44,7 @@ func initialiseTemplateContent(configPath string){
 	}
 } 
 
-func processLine(line string, blog Blog){
+func processLine(line string, blog Blog) (string, string){
 	index := strings.IndexByte(line, '=')
 	if index < 1 {
 		log.Fatal("Invalid format in settings.ini")
@@ -59,18 +54,21 @@ func processLine(line string, blog Blog){
 	
 	switch key{
 	case "h1":
-		section := blog[val]
-		section.kind = int(Heading)
+		section := blog[key]
+		section.id = val
 		section.level = 1
-		blog[val] = section
+		blog[key] = section
 
 	case "bq":
-		section := blog[val]
-		section.kind = int(BlockQuote)
+		section := blog[key]
+		section.id = val
 		section.level = 0
-		blog[val] = section
+		blog[key] = section
 	}
+
+	return key, val
 }
+
 func initialiseBlogSettings(blog Blog){
 	f, err := os.Open(settings)
 	if err != nil{
@@ -83,6 +81,7 @@ func initialiseBlogSettings(blog Blog){
 	for{
 		line, err := scanner.ReadString('\n')
 		if err == io.EOF{
+			// Last line may not have a trailing \n, the check below handles it.
 			if  len(line) != 0 {
 				processLine(strings.TrimSpace(line), blog)
 			}
@@ -93,6 +92,26 @@ func initialiseBlogSettings(blog Blog){
 
 }
 
+func collectText(n ast.Node, src []byte) string{
+	var sb strings.Builder
+	 _ = ast.Walk(n, func(child ast.Node, entering bool)(ast.WalkStatus, error){
+		if !entering{
+			return ast.WalkContinue, nil
+		}
+		if t, ok := child.(*ast.Text); ok{
+			sb.Write(t.Segment.Value(src))
+		}
+		return ast.WalkContinue, nil
+	 })
+
+	return sb.String()
+}
+
+func setText(key string, blog Blog, text string){
+	section := blog[key]
+	section.text = append(section.text, text)
+	blog[key] = section
+}
 func main(){
 	configDir, err := os.UserConfigDir()
 	if err != nil{
@@ -129,27 +148,40 @@ func main(){
 	blog := make(Blog)
 	initialiseBlogSettings(blog)
 
-
-	// src, err := os.ReadFile("/home/stardust/anirudh/base/blogs/01 On using AI for learning stuff.md")
-	// if err != nil{
-	// 	log.Fatal("Cannot open markdown file: ", err)
-	// }
-	// reader := text.NewReader(src)
-	// md := goldmark.New()
-	// doc := md.Parser().Parse(text.NewReader(src))
+	src, err := os.ReadFile("/home/stardust/anirudh/base/blogs/01 On using AI for learning stuff.md")
+	if err != nil{
+		log.Fatal("Cannot open markdown file: ", err)
+	}
+	md := goldmark.New()
+	doc := md.Parser().Parse(text.NewReader(src))
 	
-	// ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error){
-	// 	if !entering{
-	// 		return ast.WalkContinue, nil
-	// 	}
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error){
+		if !entering{
+			return ast.WalkContinue, nil
+		}
 
-	// 	// switch n.Kind(){
-	// 	// case ast.KindHeading:
-	// 	// 	h := n.(*ast.Heading)
-	// 	// 	h.
+		switch node := n.(type){
+		case *ast.Heading:
+			key := fmt.Sprintf("h%v",node.Level)
+			text := collectText(node, src)
+			setText(key, blog, text)
 
-	// 	// }
+		case *ast.Blockquote:
+			text := collectText(node, src)
+			setText("bq", blog, text)
+			
+		case *ast.Paragraph:
+			// If the parent of the paragraph is block quote, it can lead to block quote showing up in the
+			// paragraphs list. The following check avoids it
+			
+			if node.Parent().Kind() == ast.KindBlockquote{
+				return ast.WalkSkipChildren, nil
+			} 
+			text := collectText(node, src)
+			setText("pg", blog, text)
+		}
+		return ast.WalkContinue, nil
 
-	// 	return
-	// })
+	})
+
 }
