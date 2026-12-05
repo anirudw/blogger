@@ -28,6 +28,10 @@ func initialiseTemplateContent(configPath string){
 	}
 } 
 
+func initialiseBlogSettings(blog Blog){
+
+}
+
 func main(){
 	configDir, err := os.UserConfigDir()
 	if err != nil{
@@ -60,12 +64,31 @@ func main(){
 		}
 	}
 
-	htmlTokenBytes, err := os.ReadFile(bloggerConfigFile)
-	if err != nil{
-		log.Fatal("Cannot read the HTML file.")
-	}
-	fmt.Println(string(htmlTokenBytes))
-	
+	// Pull in the settings from the settings.ini file.
+	blog := make(Blog)
+	initialiseBlogSettings(blog)
+	fmt.Printf("Test: %v", blog["bq"].kind)
 
-	// htmlTokenns := html.NewTokenizer(strings.NewReader())
+	// src, err := os.ReadFile("/home/stardust/anirudh/base/blogs/01 On using AI for learning stuff.md")
+	// if err != nil{
+	// 	log.Fatal("Cannot open markdown file: ", err)
+	// }
+	// reader := text.NewReader(src)
+	// md := goldmark.New()
+	// doc := md.Parser().Parse(text.NewReader(src))
+	
+	// ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error){
+	// 	if !entering{
+	// 		return ast.WalkContinue, nil
+	// 	}
+
+	// 	// switch n.Kind(){
+	// 	// case ast.KindHeading:
+	// 	// 	h := n.(*ast.Heading)
+	// 	// 	h.
+
+	// 	// }
+
+	// 	return
+	// })
 }
