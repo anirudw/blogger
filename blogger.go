@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	_ "embed"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -17,12 +18,15 @@ import (
 
 const (
 	bloggerConfigDir = "blogger"
-	baseTemplateFile = "base.template.html"
-	settings 	     = "settings.ini"
+	bloggerHtmlFile  = "base.template.html"
+	bloggerIniFile   = "settings.ini"
 )
 
-type Kind int
+//go:embed base.template.html
+var templateHTML string
 
+//go:embed settings.ini
+var templateINI string
 
 type Section struct{
 	id string
@@ -32,17 +36,51 @@ type Section struct{
 
 type Blog map[string]Section
 
-func initialiseTemplateContent(configPath string){
-	templateBytes, err := os.ReadFile(baseTemplateFile)
-	if err != nil{
-		log.Fatal(err)
-	}	
-	err = os.WriteFile(configPath, templateBytes, 0660)
+// Generalised function to write to a config file (currently settings.ini and base.template.html) 
+// in user config directory
+func initialiseTemplateContent(configFile, templateString string){
+	templateBytes := []byte(templateString)
+	err := os.WriteFile(configFile, templateBytes, 0660)
 
+	if err != nil{
+		log.Fatal("Cannot write to config file: ", err)
+	}
+} 
+
+func setUpConfigFor(fileName, templateFile string) string{
+	configDir, err := os.UserConfigDir()
 	if err != nil{
 		log.Fatal(err)
 	}
-} 
+	
+	bloggerConfigPath := filepath.Join(configDir, bloggerConfigDir)
+	
+	if _, err = os.Stat(bloggerConfigPath); errors.Is(err, os.ErrNotExist){
+		err = os.MkdirAll(bloggerConfigPath, 0o777)
+		
+		if err != nil || os.IsExist(err){
+			log.Fatal("Cannot create config directory: ", err)
+		}
+		
+	}
+
+	bloggerConfigFile := filepath.Join(bloggerConfigPath, fileName)
+	_, err = os.Stat(bloggerConfigFile)
+	if err != nil{
+		if !os.IsExist(err){
+			fmt.Printf("%-30v: %v/\n", "Creating a new config file in", bloggerConfigPath)
+			_, err = os.Create(bloggerConfigFile)
+			if err != nil{
+				log.Fatal("Cannot create config file: ", err)
+			}
+			initialiseTemplateContent(bloggerConfigFile, templateFile)
+		}else{
+			log.Fatal(err)
+		}
+	}
+
+	return bloggerConfigFile
+}
 
 func processLine(line string, blog Blog) (string, string){
 	index := strings.IndexByte(line, '=')
@@ -70,12 +108,13 @@ func processLine(line string, blog Blog) (string, string){
 }
 
 func initialiseBlogSettings(blog Blog){
-	f, err := os.Open(settings)
+	bloggerConfigFile := setUpConfigFor(bloggerIniFile, templateINI)
+	f, err := os.Open(bloggerConfigFile)
 	if err != nil{
 		log.Fatal("Cannot open the settings.ini: ", err)
 	}
 	defer f.Close()
-
+	fmt.Println(templateINI)
 	scanner := bufio.NewReader(f)
 
 	for{
@@ -112,37 +151,9 @@ func setText(key string, blog Blog, text string){
 	section.text = append(section.text, text)
 	blog[key] = section
 }
-func main(){
-	configDir, err := os.UserConfigDir()
-	if err != nil{
-		log.Fatal(err)
-	}
-	
-	bloggerConfigPath := filepath.Join(configDir, bloggerConfigDir)
-	
-	if _, err = os.Stat(bloggerConfigPath); errors.Is(err, os.ErrNotExist){
-		err = os.MkdirAll(bloggerConfigPath, 0o777)
-		
-		if err != nil || os.IsExist(err){
-			log.Fatal("Cannot create config directory: ", err)
-		}
-		
-	}
 
-	bloggerConfigFile := filepath.Join(bloggerConfigPath, "blog.template.html")
-	_, err = os.Stat(bloggerConfigFile)
-	if err != nil{
-		if !os.IsExist(err){
-			fmt.Printf("%-30v: %v\n", "Creating a new config file in", configDir)
-			_, err = os.Create(bloggerConfigFile)
-			if err != nil{
-				log.Fatal("Cannot create config file: ", err)
-			}
-			initialiseTemplateContent(bloggerConfigFile)
-		}else{
-			log.Fatal(err)
-		}
-	}
+func main(){
+	setUpConfigFor(bloggerHtmlFile, templateHTML)
 
 	// Pull in the settings from the settings.ini file.
 	blog := make(Blog)
