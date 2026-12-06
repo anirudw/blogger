@@ -34,10 +34,14 @@ type Section struct{
 	text []string
 }
 
+/*
+ Blog can hold the markdown document as a map, the key is any one of 
+ {h1, h2, h3, h4, h5, h6 [heading levels], bq [blockquotes], pg [paragraphs]} and each value is a Section.
+*/
 type Blog map[string]Section
 
-// Generalised function to write to a config file (currently settings.ini and base.template.html) 
-// in user config directory
+// Generalised function to write default settings/templates to a config file 
+// (currently settings.ini and base.template.html) in the user config directory.
 func initialiseTemplateContent(configFile, templateString string){
 	templateBytes := []byte(templateString)
 	err := os.WriteFile(configFile, templateBytes, 0660)
@@ -82,6 +86,8 @@ func setUpConfigFor(fileName, templateFile string) string{
 	return bloggerConfigFile
 }
 
+// Sets the blog map with id and level.
+// Text is set later
 func processLine(line string, blog Blog) (string, string){
 	index := strings.IndexByte(line, '=')
 	if index < 1 {
@@ -114,7 +120,7 @@ func initialiseBlogSettings(blog Blog){
 		log.Fatal("Cannot open the settings.ini: ", err)
 	}
 	defer f.Close()
-	fmt.Println(templateINI)
+
 	scanner := bufio.NewReader(f)
 
 	for{
@@ -128,6 +134,17 @@ func initialiseBlogSettings(blog Blog){
 		}
 		processLine(strings.TrimSpace(line), blog)
 	}
+	// Set the blog text
+	src, err := os.ReadFile("/home/stardust/anirudh/base/blogs/01 On using AI for learning stuff.md")
+	if err != nil{
+		log.Fatal("Cannot open markdown file: ", err)
+	}
+	md := goldmark.New()
+	doc := md.Parser().Parse(text.NewReader(src))
+
+	// Use the goldmark parser to populate the internal Blog structure with the text content it holds. 
+	// Currently we assume the markdown blog does not have nested structures.
+	setBlogText(blog, src, doc)
 
 }
 
@@ -146,26 +163,8 @@ func collectText(n ast.Node, src []byte) string{
 	return sb.String()
 }
 
-func setText(key string, blog Blog, text string){
-	section := blog[key]
-	section.text = append(section.text, text)
-	blog[key] = section
-}
+func setBlogText(blog Blog, src []byte, doc ast.Node){
 
-func main(){
-	setUpConfigFor(bloggerHtmlFile, templateHTML)
-
-	// Pull in the settings from the settings.ini file.
-	blog := make(Blog)
-	initialiseBlogSettings(blog)
-
-	src, err := os.ReadFile("/home/stardust/anirudh/base/blogs/01 On using AI for learning stuff.md")
-	if err != nil{
-		log.Fatal("Cannot open markdown file: ", err)
-	}
-	md := goldmark.New()
-	doc := md.Parser().Parse(text.NewReader(src))
-	
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error){
 		if !entering{
 			return ast.WalkContinue, nil
@@ -195,4 +194,21 @@ func main(){
 
 	})
 
+}
+
+func setText(key string, blog Blog, text string){
+	section := blog[key]
+	section.text = append(section.text, text)
+	blog[key] = section
+}
+
+func main(){
+	setUpConfigFor(bloggerHtmlFile, templateHTML)
+
+	// Pull in the settings from the settings.ini file and populate the blog map using the 
+	// markdown blog.
+	
+	blog := make(Blog)
+	initialiseBlogSettings(blog)
+	
 }
