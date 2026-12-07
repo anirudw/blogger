@@ -11,6 +11,7 @@ import (
 	"strings"
 	_ "embed"
 
+	// "golang.org/x/net/html"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/text"
@@ -86,31 +87,31 @@ func setUpConfigFor(fileName, templateFile string) string{
 	return bloggerConfigFile
 }
 
+func setBlogMeta(settingsKey, settingsVal string, blog Blog, level int){
+		section := blog[settingsKey]
+		section.id = settingsVal
+		section.level = level
+		blog[settingsKey] = section
+}
+
 // Sets the blog map with id and level.
 // Text is set later
-func processLine(line string, blog Blog) (string, string){
+func processSettingsLine(line string, blog Blog){
 	index := strings.IndexByte(line, '=')
 	if index < 1 {
 		log.Fatal("Invalid format in settings.ini")
 	}
-	key := strings.TrimSpace(line[:index])
-	val := strings.TrimSpace(line[index + 1: ])
+	settingsKey := strings.TrimSpace(line[:index])
+	settingsVal := strings.TrimSpace(line[index + 1: ])
 	
-	switch key{
+	switch settingsKey{
 	case "h1":
-		section := blog[key]
-		section.id = val
-		section.level = 1
-		blog[key] = section
-
-	case "bq":
-		section := blog[key]
-		section.id = val
-		section.level = 0
-		blog[key] = section
+		setBlogMeta(settingsKey, settingsVal, blog, 1)
 	}
 
-	return key, val
+	if settingsKey == "bq" || settingsKey == "pg"{
+		setBlogMeta(settingsKey, settingsVal, blog, 0)
+	}
 }
 
 func initialiseBlogSettings(blog Blog){
@@ -128,11 +129,11 @@ func initialiseBlogSettings(blog Blog){
 		if err == io.EOF{
 			// Last line may not have a trailing \n, the check below handles it.
 			if  len(line) != 0 {
-				processLine(strings.TrimSpace(line), blog)
+				processSettingsLine(strings.TrimSpace(line), blog)
 			}
 			break
 		}
-		processLine(strings.TrimSpace(line), blog)
+		processSettingsLine(strings.TrimSpace(line), blog)
 	}
 	// Set the blog text
 	src, err := os.ReadFile("/home/stardust/anirudh/base/blogs/01 On using AI for learning stuff.md")
@@ -202,13 +203,46 @@ func setText(key string, blog Blog, text string){
 	blog[key] = section
 }
 
+// func processHTML(content string){
+// 	htmlBytes := []byte(content)
+// 	tokenizer := html.NewTokenizer(strings.NewReader(string(htmlBytes)))
+
+// 	for{
+// 		if tokenizer.Next() == html.ErrorToken{
+// 			break
+// 		}
+// 	}
+
+// }
+func printBlog(blog Blog){
+	for key := range blog{
+		fmt.Printf("%v => %v\n len(elements) = %v\n", key, blog[key], len(blog[key].text))
+	}
+}
 func main(){
 	setUpConfigFor(bloggerHtmlFile, templateHTML)
 
 	// Pull in the settings from the settings.ini file and populate the blog map using the 
 	// markdown blog.
-	
 	blog := make(Blog)
 	initialiseBlogSettings(blog)
+	printBlog(blog)
+
+	// htmlBytes := []byte(templateHTML)
+	// tokenizer := html.NewTokenizer(strings.NewReader(string(htmlBytes)))
+
+	// for{
+	// 	if tokenizer.Next() == html.ErrorToken{
+	// 		break
+	// 	}
+
+	// 	t := tokenizer.Token()
+	// 	attrs := t.Attr
+		
+	// 	for _, attr := range attrs{
+			
+	// 		if attr.Key == "class" && attr.Val == ""
+	// 	} 
+	// }
 	
 }
