@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	_ "embed"
 	"errors"
 	"fmt"
 	"io"
@@ -9,13 +11,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	_ "embed"
-	"bytes"
 
-	"golang.org/x/net/html"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/text"
+	"golang.org/x/net/html"
 )
 
 const (
@@ -213,35 +213,37 @@ func setText(key string, blog Blog, text string){
 	blog[key] = section
 }
 
-
-// Collect HTML Text from a text node and its children recursively
-func collectHTMLText(node *html.Node, buf *bytes.Buffer){
+func setHTMLText(node *html.Node, section Section) {  
 	if node.Type == html.TextNode{
-		buf.WriteString(node.Data)
+		// fmt.Printf("node.Parent.Data: %v\n", node.Parent.Data)
+		node.Data = section.text[0]
 	}
 
-	for c := node.FirstChild; c != nil; c = c.NextSibling{
-		collectHTMLText(c, buf)
+	for child := node.FirstChild; child != nil; child = child.NextSibling{
+		setHTMLText(child, section)
 	}
 }
 
-func processHTMLDocument(node *html.Node, tagMap SettingsMap){
+func processHTMLDocument(node *html.Node, tagMap SettingsMap, blog Blog){
 	if node.Type == html.ElementNode{
 		attrs := node.Attr
 
 		for _, attr := range attrs{
-			_, ok := tagMap[attr.Val]
+			val, ok := tagMap[attr.Val] // val is assigned to the key of the blog map
+			// fmt.Printf("tagMap[%v]=%v\n", attr.Val, tagMap[attr.Val])
 			if ok && attr.Key == "class"{
-				text := bytes.Buffer{}
-				collectHTMLText(node, &text)
-				fmt.Printf("parsed tag = %v\ntagMap[%v]=%v\n", node.Type.String(), attr.Val, tagMap[attr.Val] )
-				fmt.Printf("Collected text = %v\n\n", text.String())
+				// text := bytes.Buffer{}
+				// setAndCollectHTMLText(node, &text)
+				fmt.Printf("parsed tag = %v\n", node.Type.String())
+				// fmt.Printf("Collected text = %v\n\n", text.String())
+
+				setHTMLText(node, blog[val])
 			}
 		}
 	}
 
 	for child := node.FirstChild; child != nil; child = child.NextSibling{
-		processHTMLDocument(child, tagMap)
+		processHTMLDocument(child, tagMap, blog )
 	}
 }
 
@@ -258,7 +260,18 @@ func main(){
 	if err != nil{
 		log.Fatal("Cannot parse html: ", err)
 	}
-	processHTMLDocument(root, tagMap)
+	processHTMLDocument(root, tagMap, blog)
+	
+	var htmlBuff bytes.Buffer
+	if err := html.Render(&htmlBuff, root); err != nil{
+		log.Fatal(err)
+	}
+
+	fmt.Printf("---------------------------------\n")
+	fmt.Printf("html\n")
+	fmt.Printf("---------------------------------\n")
+	fmt.Printf("%v", htmlBuff.String())
+
 
 }
 
@@ -282,5 +295,20 @@ func main(){
 // 	fmt.Printf("-------------------------\n")
 // 	for key := range tagMap{
 // 		fmt.Printf("tagMap[%v]=%v\n", key, tagMap[key])
+// 	}
+// }
+
+// Collect HTML Text from a text node and its children recursively
+// var count int = 1
+// func setAndCollectHTMLText(node *html.Node, buf *bytes.Buffer){
+// 	fmt.Printf("node.Type = %v\n", node.Type)
+// 	if node.Type == html.TextNode{
+// 		node.Data = strconv.Itoa(count)
+// 		count += 1
+// 		buf.WriteString(node.Data)
+// 	}
+
+// 	for c := node.FirstChild; c != nil; c = c.NextSibling{
+// 		setAndCollectHTMLText(c, buf)
 // 	}
 // }

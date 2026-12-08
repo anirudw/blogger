@@ -34,3 +34,5 @@ go.work.sum
 # .vscode/
 PLAN.md
 print.go
+temp.html
+rendered.html
