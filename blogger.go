@@ -10,8 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 	_ "embed"
+	"bytes"
 
-	// "golang.org/x/net/html"
+	"golang.org/x/net/html"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/text"
@@ -36,10 +37,15 @@ type Section struct{
 }
 
 /*
- Blog can hold the markdown document as a map, the key is any one of 
- {h1, h2, h3, h4, h5, h6 [heading levels], bq [blockquotes], pg [paragraphs]} and each value is a Section.
+ Blog can hold the markdown document as a map, the key is any one of {h1, h2, h3, h4, h5, h6 [heading levels], 
+ bq [blockquotes], pg [paragraphs]} and each value is a Section.
+
+ markdown => html_id mapping
 */
 type Blog map[string]Section
+
+// to map html_id => markdown
+type SettingsMap map[string]string
 
 // Generalised function to write default settings/templates to a config file 
 // (currently settings.ini and base.template.html) in the user config directory.
@@ -88,15 +94,15 @@ func setUpConfigFor(fileName, templateFile string) string{
 }
 
 func setBlogMeta(settingsKey, settingsVal string, blog Blog, level int){
-		section := blog[settingsKey]
-		section.id = settingsVal
-		section.level = level
+		section	  	 	 := blog[settingsKey]
+		section.id 	 	  = settingsVal
+		section.level	  = level
 		blog[settingsKey] = section
 }
 
 // Sets the blog map with id and level.
 // Text is set later
-func processSettingsLine(line string, blog Blog){
+func processSettingsLine(line string, blog Blog)(string, string){
 	index := strings.IndexByte(line, '=')
 	if index < 1 {
 		log.Fatal("Invalid format in settings.ini")
@@ -112,9 +118,11 @@ func processSettingsLine(line string, blog Blog){
 	if settingsKey == "bq" || settingsKey == "pg"{
 		setBlogMeta(settingsKey, settingsVal, blog, 0)
 	}
+
+	return settingsKey, settingsVal
 }
 
-func initialiseBlogSettings(blog Blog){
+func initialiseBlogSettings(blog Blog, tagMap SettingsMap){
 	bloggerConfigFile := setUpConfigFor(bloggerIniFile, templateINI)
 	f, err := os.Open(bloggerConfigFile)
 	if err != nil{
@@ -129,11 +137,13 @@ func initialiseBlogSettings(blog Blog){
 		if err == io.EOF{
 			// Last line may not have a trailing \n, the check below handles it.
 			if  len(line) != 0 {
-				processSettingsLine(strings.TrimSpace(line), blog)
+				key, val   := processSettingsLine(strings.TrimSpace(line), blog)
+				tagMap[strings.ReplaceAll(val, "\"", "")] = key
 			}
 			break
 		}
-		processSettingsLine(strings.TrimSpace(line), blog)
+		key, val   := processSettingsLine(strings.TrimSpace(line), blog)
+		tagMap[strings.ReplaceAll(val, "\"", "")] = key
 	}
 	// Set the blog text
 	src, err := os.ReadFile("/home/stardust/anirudh/base/blogs/01 On using AI for learning stuff.md")
@@ -203,46 +213,74 @@ func setText(key string, blog Blog, text string){
 	blog[key] = section
 }
 
-// func processHTML(content string){
-// 	htmlBytes := []byte(content)
-// 	tokenizer := html.NewTokenizer(strings.NewReader(string(htmlBytes)))
 
-// 	for{
-// 		if tokenizer.Next() == html.ErrorToken{
-// 			break
-// 		}
-// 	}
+// Collect HTML Text from a text node and its children recursively
+func collectHTMLText(node *html.Node, buf *bytes.Buffer){
+	if node.Type == html.TextNode{
+		buf.WriteString(node.Data)
+	}
 
-// }
-func printBlog(blog Blog){
-	for key := range blog{
-		fmt.Printf("%v => %v\n len(elements) = %v\n", key, blog[key], len(blog[key].text))
+	for c := node.FirstChild; c != nil; c = c.NextSibling{
+		collectHTMLText(c, buf)
 	}
 }
+
+func processHTMLDocument(node *html.Node, tagMap SettingsMap){
+	if node.Type == html.ElementNode{
+		attrs := node.Attr
+
+		for _, attr := range attrs{
+			_, ok := tagMap[attr.Val]
+			if ok && attr.Key == "class"{
+				text := bytes.Buffer{}
+				collectHTMLText(node, &text)
+				fmt.Printf("parsed tag = %v\ntagMap[%v]=%v\n", node.Type.String(), attr.Val, tagMap[attr.Val] )
+				fmt.Printf("Collected text = %v\n\n", text.String())
+			}
+		}
+	}
+
+	for child := node.FirstChild; child != nil; child = child.NextSibling{
+		processHTMLDocument(child, tagMap)
+	}
+}
+
 func main(){
 	setUpConfigFor(bloggerHtmlFile, templateHTML)
 
 	// Pull in the settings from the settings.ini file and populate the blog map using the 
 	// markdown blog.
 	blog := make(Blog)
-	initialiseBlogSettings(blog)
-	printBlog(blog)
+	tagMap := make(SettingsMap)
+	initialiseBlogSettings(blog, tagMap)
 
-	// htmlBytes := []byte(templateHTML)
-	// tokenizer := html.NewTokenizer(strings.NewReader(string(htmlBytes)))
+	root, err := html.Parse(strings.NewReader(templateHTML))
+	if err != nil{
+		log.Fatal("Cannot parse html: ", err)
+	}
+	processHTMLDocument(root, tagMap)
 
-	// for{
-	// 	if tokenizer.Next() == html.ErrorToken{
-	// 		break
-	// 	}
-
-	// 	t := tokenizer.Token()
-	// 	attrs := t.Attr
-		
-	// 	for _, attr := range attrs{
-			
-	// 		if attr.Key == "class" && attr.Val == ""
-	// 	} 
-	// }
-	
 }
+
+
+/*
+	 TEMPORARY UTILITY FUNCTIONS GO HERE
+*/
+
+// func printBlog(blog Blog){
+// 	fmt.Printf("-------------------------\n")
+// 	fmt.Printf("Blog\n")
+// 	fmt.Printf("-------------------------\n")
+// 	for key := range blog{
+// 		fmt.Printf("%v => %v\n", key, blog[key])
+// 	}
+// }
+
+// func printTagMap(tagMap SettingsMap){
+// 	fmt.Printf("-------------------------\n")
+// 	fmt.Printf("tagMap\n")
+// 	fmt.Printf("-------------------------\n")
+// 	for key := range tagMap{
+// 		fmt.Printf("tagMap[%v]=%v\n", key, tagMap[key])
+// 	}
+// }

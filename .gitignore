@@ -33,3 +33,4 @@ go.work.sum
 # .idea/
 # .vscode/
 PLAN.md
+print.go
