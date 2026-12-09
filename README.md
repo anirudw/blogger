@@ -20,4 +20,4 @@ A command line utility to batch convert blogs written in Markdown to HTML files 
     ```html
     <p class="blog-title"></p>
     ```
-2. In the rendered html file, 
+2. We assume the html output to be produce is not nested and is flat. See the `base.template.html` for the acceptable template style.
