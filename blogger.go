@@ -266,14 +266,12 @@ func main(){
 	if err := html.Render(&htmlBuff, root); err != nil{
 		log.Fatal(err)
 	}
-
-	fmt.Printf("---------------------------------\n")
-	fmt.Printf("html\n")
-	fmt.Printf("---------------------------------\n")
-	fmt.Printf("%v", htmlBuff.String())
-
+	printRenderedHTML(htmlBuff.String())
+	// printBlog(blog)
+	// printTagMap(tagMap)
 
 }
+
 
 
 /*
@@ -297,6 +295,15 @@ func main(){
 // 		fmt.Printf("tagMap[%v]=%v\n", key, tagMap[key])
 // 	}
 // }
+
+func printRenderedHTML(htmlString string){
+	fmt.Printf("-------------------------\n")
+	fmt.Printf("HTML\n")
+	fmt.Printf("-------------------------\n")
+	fmt.Println(htmlString)
+	fmt.Println()
+
+}
 
 // Collect HTML Text from a text node and its children recursively
 // var count int = 1
