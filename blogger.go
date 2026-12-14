@@ -213,14 +213,23 @@ func setText(key string, blog Blog, text string){
 	blog[key] = section
 }
 
-func setHTMLText(node *html.Node, section Section) {  
+// set html text for singular elements, ie; those with len(section.text) == 1 and 
+// section.text[0] for others (paragraphs)
+func setInitialHTMLText(node *html.Node, section Section) {  
 	if node.Type == html.TextNode{
-		// fmt.Printf("node.Parent.Data: %v\n", node.Parent.Data)
-		node.Data = section.text[0]
+		// if there exits more than one entry in that section - usually for pg (paragraph) tags
+		if len(section.text) > 1{
+			// Assuming we have no nesting - the structure is simple.
+			// rootElementNode will be the parent for the multiple tags we create for each of the 
+			// multiple entries in the section.text array. In each of the children of the rootElementNode 
+			// we will create a TextNode child to store the data
+			
+			node.Data = section.text[0]
+		}
 	}
 
 	for child := node.FirstChild; child != nil; child = child.NextSibling{
-		setHTMLText(child, section)
+		setInitialHTMLText(child, section)
 	}
 }
 
@@ -229,15 +238,37 @@ func processHTMLDocument(node *html.Node, tagMap SettingsMap, blog Blog){
 		attrs := node.Attr
 
 		for _, attr := range attrs{
-			val, ok := tagMap[attr.Val] // val is assigned to the key of the blog map
-			// fmt.Printf("tagMap[%v]=%v\n", attr.Val, tagMap[attr.Val])
+			val, ok := tagMap[attr.Val] // val is assigned as the key of the blog map
 			if ok && attr.Key == "class"{
-				// text := bytes.Buffer{}
-				// setAndCollectHTMLText(node, &text)
-				fmt.Printf("parsed tag = %v\n", node.Type.String())
-				// fmt.Printf("Collected text = %v\n\n", text.String())
+				setInitialHTMLText(node, blog[val])
+				if len(blog[val].text) > 1{
+					parent := node.Parent
+					flag := true
+					for _, sectionText := range blog[val].text{
+						if flag{
+							flag = false
+							continue
+						}
+						var attributes []html.Attribute
+						
+						for _, attr := range node.Attr{
+							attributes = append(attributes, html.Attribute{Key:attr.Key, Val: attr.Val})
+						}
+						newElem := &html.Node{
+							Type: html.ElementNode,
+							Data: node.Data,
+						}
+		
+						newTextNode := &html.Node{
+							Type: html.TextNode,
+							Data: sectionText ,
+						}
+						newElem.AppendChild(newTextNode)
+						parent.AppendChild(newElem)
+					}
 
-				setHTMLText(node, blog[val])
+				}
+
 			}
 		}
 	}
@@ -266,7 +297,7 @@ func main(){
 	if err := html.Render(&htmlBuff, root); err != nil{
 		log.Fatal(err)
 	}
-	printRenderedHTML(htmlBuff.String())
+	// printRenderedHTML(htmlBuff.String())
 	// printBlog(blog)
 	// printTagMap(tagMap)
 
@@ -296,14 +327,14 @@ func main(){
 // 	}
 // }
 
-func printRenderedHTML(htmlString string){
-	fmt.Printf("-------------------------\n")
-	fmt.Printf("HTML\n")
-	fmt.Printf("-------------------------\n")
-	fmt.Println(htmlString)
-	fmt.Println()
+// func printRenderedHTML(htmlString string){
+// 	fmt.Printf("-------------------------\n")
+// 	fmt.Printf("HTML\n")
+// 	fmt.Printf("-------------------------\n")
+// 	fmt.Println(htmlString)
+// 	fmt.Println()
 
-}
+// }
 
 // Collect HTML Text from a text node and its children recursively
 // var count int = 1
