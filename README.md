@@ -1,3 +1,4 @@
+///////////// Work in Progress /////////////
 # Blogger
 
 A command line utility to batch convert blogs written in Markdown to HTML files following an html template. Make one html file that works for a blog and convert markdown blogs to that template easily.
@@ -31,21 +32,11 @@ see the `settings.ini` and `base.template.html` which is compatible with it, to 
 1. Only flat and simple markdowns can be converted into html. The project was mainly developed to solve one of my personal pain points, so the template is highly optimised for my workflow.
 2. No support for image or video or other multimedia content.
 
-## Get the tool
+## How to run from source:
 
-### Install via `go install`
-
-```console
-go install github.com/anirudw/blogger@latest
+```go
+go run blogger.go -i ./example/ -o ./exampleout/
 ```
-### Compile from source:
-
-```console
-go build blogger.go 
-./blogger -i ./example/ -o ./exampleout/
-```
-
-
 
 ## Usage
 
