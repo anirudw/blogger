@@ -1,4 +1,3 @@
-///////////// Work in Progress /////////////
 # Blogger
 
 A command line utility to batch convert blogs written in Markdown to HTML files following an html template. Make one html file that works for a blog and convert markdown blogs to that template easily.
