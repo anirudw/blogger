@@ -18,7 +18,7 @@ It is an html file, that is used as a template for the html to be generated. The
     </p>
 ``` 
 
-    and not 
+and not 
 
 ```html
     <p class="blog-title"></p>
