@@ -13,7 +13,6 @@ import (
 	"strings"
 	"flag"
 	"io/fs"
-    // "path/filepath"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -324,8 +323,7 @@ func main(){
 
 	// Pull in the settings from the settings.ini file and populate the blog map using the 
 	// markdown blog.
-	
-	
+
 	// updateTemplate := flag.String("u", "", "Path to the HTML file to be saved as '$XDG_CONFIG_HOME/blogger/base.template.html'")
 	inPtr := flag.String("i", "", "Path to the directory whose HTML files are to be converted to the blog.")
 	outPtr := flag.String("o", ".", "Path to the output directory where the blog.html are to be placed.")
@@ -374,7 +372,6 @@ func main(){
 		}
 
 	}
-
 	
 }
 
