@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"flag"
+	"io/fs"
+    // "path/filepath"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -149,11 +151,19 @@ func initialiseBlogSettings(blog Blog, tagMap SettingsMap){
 	
 }
 
-func processMDDocument(blog Blog){
-	// Set the blog text
-	src, err := os.ReadFile("/home/stardust/anirudh/base/blogs/01 On using AI for learning stuff.md")
+func processMDDocument(mdFilePath string, root *html.Node, outputDir string){
+	blog := make(Blog)
+	tagMap := make(SettingsMap)
+	initialiseBlogSettings(blog, tagMap)
+
+	root, err := html.Parse(strings.NewReader(templateHTML))
 	if err != nil{
-		log.Fatal("Cannot open markdown file: ", err)
+		log.Fatal("Cannot parse html: ", err)
+	}
+	// Set the blog text
+	src, err := os.ReadFile(mdFilePath)
+	if err != nil{
+		log.Fatal(err)
 	}
 	md := goldmark.New()
 	doc := md.Parser().Parse(text.NewReader(src))
@@ -161,6 +171,24 @@ func processMDDocument(blog Blog){
 	// Use the goldmark parser to populate the internal Blog structure with the text content it holds. 
 	// Currently we assume the markdown blog does not have nested structures.
 	setBlogText(blog, src, doc)
+	processHTMLDocument(root, tagMap, blog)
+	
+	var htmlBuff bytes.Buffer
+	if err := html.Render(&htmlBuff, root); err != nil{
+		log.Fatal(err)
+	}
+	err = os.MkdirAll(outputDir, 0o755)
+	if err != nil{
+		log.Fatal(err)
+	}
+
+	htmlFileName := strings.ReplaceAll(filepath.Base(mdFilePath), ".md", ".html")
+	htmlFilePath := filepath.Join(outputDir, htmlFileName)
+	if err = os.WriteFile(htmlFilePath, htmlBuff.Bytes(), 0o644); err != nil{
+		panic("Cannot write the output to temp.html")
+	}
+
+	fmt.Printf("\033[1;38;5;100mConverting\033[0m %v → %v\n", mdFilePath, htmlFileName)
 
 }
 
@@ -277,27 +305,35 @@ func processHTMLDocument(node *html.Node, tagMap SettingsMap, blog Blog){
 	}
 }
 
+func find(root, ext string) []string {
+   var a []string
+   filepath.WalkDir(root, func(s string, d fs.DirEntry, e error) error {
+      if e != nil { return e }
+      if filepath.Ext(d.Name()) == ext {
+         a = append(a, s)
+      }
+      return nil
+   })
+   return a
+}
+
+
 func main(){
-	
-	// args := os.Args[1:]
-	// fmt.Printf("OS Args: %v", args)
 	
 	setUpConfigFor(bloggerHtmlFile, templateHTML)
 
 	// Pull in the settings from the settings.ini file and populate the blog map using the 
 	// markdown blog.
-	blog := make(Blog)
-	tagMap := make(SettingsMap)
-	initialiseBlogSettings(blog, tagMap)
+	
 	
 	// updateTemplate := flag.String("u", "", "Path to the HTML file to be saved as '$XDG_CONFIG_HOME/blogger/base.template.html'")
-	// inPtr := flag.String("i", ".", "Path to the directory whose HTML files are to be converted to the blog.")
-	// outPtr := flag.String("o", ".", "Path to the output directory where the blog.html are to be placed. Defaults to current directory")
+	inPtr := flag.String("i", "", "Path to the directory whose HTML files are to be converted to the blog.")
+	outPtr := flag.String("o", ".", "Path to the output directory where the blog.html are to be placed.")
 	helpPtr := flag.Bool("help",false, "Print this message.")
 
 	// Set a custom usage function
     flag.Usage = func() {
-		fmt.Fprintf(os.Stdout, "Usage of blogger:\n",)
+		fmt.Fprintf(os.Stdout, "\033[1;38;5;100mUsage of blogger:\033[0m\n",)
         flag.PrintDefaults()
     }
 
@@ -306,39 +342,46 @@ func main(){
 	// if no arguments are provided, print the help message.
 	if len(os.Args) < 2{
 		flag.Usage()
-	}
-
-	if *helpPtr == true{
+	}else if *helpPtr == true || *inPtr == "" || *outPtr == ""{
 		flag.Usage()
-	}
-	
-	processMDDocument(blog)
+	}else{
+		inputDir, err := os.Getwd()
+		if err != nil{
+			log.Fatal("Cannot find the current working directory: ", err)		
+		}
 
-	root, err := html.Parse(strings.NewReader(templateHTML))
-	if err != nil{
-		log.Fatal("Cannot parse html: ", err)
-	}
-	processHTMLDocument(root, tagMap, blog)
-	
-	var htmlBuff bytes.Buffer
-	if err := html.Render(&htmlBuff, root); err != nil{
-		log.Fatal(err)
+		if *inPtr != "."{
+			inputDir = *inPtr
+		}
+
+		outputDir, err := os.Getwd()
+		if err != nil{
+			log.Fatal("Cannot find the current working directory: ", err)		
+		}
+		if *outPtr != "."{
+			outputDir = *outPtr
+		}
+
+		fmt.Printf("\n\033[1;38;5;100m%-16s:\033[0m %v\n\033[1;38;5;100m%-16s:\033[0m %v\n\n", "Input directory", inputDir,"Output Directory", outputDir)
+		root, err := html.Parse(strings.NewReader(templateHTML))
+		if err != nil{
+			log.Fatal("Cannot parse html: ", err)
+		}
+
+		// Pull files with .md extension
+		for _, s := range find(inputDir, ".md"){
+			processMDDocument(s, root, outputDir)
+		}
+
 	}
 
-	if err = os.WriteFile("temp.html", htmlBuff.Bytes(), 0o644); err != nil{
-		panic("Cannot write the output to temp.html")
-	}
 	
-	// printRenderedHTML(htmlBuff.String())
-	// printBlog(blog)
-	// printTagMap(tagMap)
-
 }
 
 
 
 /*
-	 TEMPORARY UTILITY FUNCTIONS GO HERE
+	 TEMPORARY UTILITY FUNCTIONS LIVE BELOW
 */
 
 // func printBlog(blog Blog){
