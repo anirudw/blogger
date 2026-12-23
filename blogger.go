@@ -26,7 +26,13 @@ const (
 	bloggerIniFile   = "settings.ini"
 )
 
+// sampleTemplateHTML is used to embed the initial configuration. ie. for one time use, for the first
+// time the program is installed.
+
 //go:embed base.template.html
+var sampleTemplateHTML string
+
+// Used to represent the contents of the $XDG_CONFIG_HOME/blogger/base.template.html file.
 var templateHTML string
 
 //go:embed settings.ini
@@ -52,8 +58,8 @@ type SettingsMap map[string]string
 // Generalised function to write default settings/templates to a config file 
 // (currently settings.ini and base.template.html) in the user config directory.
 func initialiseTemplateContent(configFile, templateString string){
-	templateBytes := []byte(templateString)
-	err := os.WriteFile(configFile, templateBytes, 0660)
+	sampleTemplateBytes := []byte(templateString)
+	err := os.WriteFile(configFile, sampleTemplateBytes, 0660)
 
 	if err != nil{
 		log.Fatal("Cannot write to config file: ", err)
@@ -86,12 +92,26 @@ func setUpConfigFor(fileName, templateFile string) string{
 			if err != nil{
 				log.Fatal("Cannot create config file: ", err)
 			}
+
+			// only to be called the first time the program is installed.
+			// Manual updation or blogger -u <filepath> is used
+			// for any updation of the $XDG_CONFIG_HOME/blogger/base.template.html file.
 			initialiseTemplateContent(bloggerConfigFile, templateFile)
 		}else{
 			log.Fatal(err)
 		}
 	}
 
+	if fileName == bloggerHtmlFile{
+		templateBytes, err := os.ReadFile(bloggerConfigFile)
+
+		// Global templateHTML is filled with the contents of the config file.
+		templateHTML = string(templateBytes)
+		if err != nil{
+			log.Fatal(err)
+		}
+	}
+	
 	return bloggerConfigFile
 }
 
@@ -319,7 +339,7 @@ func find(root, ext string) []string {
 
 func main(){
 	
-	setUpConfigFor(bloggerHtmlFile, templateHTML)
+	setUpConfigFor(bloggerHtmlFile, sampleTemplateHTML)
 
 	// Pull in the settings from the settings.ini file and populate the blog map using the 
 	// markdown blog.
