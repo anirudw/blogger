@@ -36,3 +36,5 @@ PLAN.md
 print.go
 temp.html
 rendered.html
+example/
+exampleout/
