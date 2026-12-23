@@ -28,6 +28,8 @@ const (
 
 // sampleTemplateHTML is used to embed the initial configuration. ie. for one time use, for the first
 // time the program is installed.
+// similarly templateINI is also the initial configuration to pupulate the 
+// $XDG_CONFIG_HOME/blogger/settings.ini
 
 //go:embed base.template.html
 var sampleTemplateHTML string
@@ -36,6 +38,8 @@ var sampleTemplateHTML string
 var templateHTML string
 
 //go:embed settings.ini
+var sampleTemplateINI string
+
 var templateINI string
 
 type Section struct{
@@ -87,7 +91,7 @@ func setUpConfigFor(fileName, templateFile string) string{
 	_, err = os.Stat(bloggerConfigFile)
 	if err != nil{
 		if !os.IsExist(err){
-			fmt.Printf("%-30v: %v/\n", "Creating a new config file in", bloggerConfigPath)
+			fmt.Printf("%-30v: %v/\n", "\n\033[1;38;5;100mCreating a new config file in\033", bloggerConfigPath)
 			_, err = os.Create(bloggerConfigFile)
 			if err != nil{
 				log.Fatal("Cannot create config file: ", err)
@@ -102,11 +106,20 @@ func setUpConfigFor(fileName, templateFile string) string{
 		}
 	}
 
-	if fileName == bloggerHtmlFile{
+	switch fileName{
+	case bloggerHtmlFile:
 		templateBytes, err := os.ReadFile(bloggerConfigFile)
 
 		// Global templateHTML is filled with the contents of the config file.
 		templateHTML = string(templateBytes)
+		if err != nil{
+			log.Fatal(err)
+		}
+
+	case bloggerIniFile:
+		templateBytes, err := os.ReadFile(bloggerConfigFile)
+
+		templateINI = string(templateBytes)
 		if err != nil{
 			log.Fatal(err)
 		}
@@ -145,7 +158,7 @@ func processSettingsLine(line string, blog Blog)(string, string){
 }
 
 func initialiseBlogSettings(blog Blog, tagMap SettingsMap){
-	bloggerConfigFile := setUpConfigFor(bloggerIniFile, templateINI)
+	bloggerConfigFile := setUpConfigFor(bloggerIniFile, sampleTemplateINI)
 	f, err := os.Open(bloggerConfigFile)
 	if err != nil{
 		log.Fatal("Cannot open the settings.ini: ", err)
