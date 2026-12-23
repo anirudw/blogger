@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"flag"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -145,6 +146,10 @@ func initialiseBlogSettings(blog Blog, tagMap SettingsMap){
 		key, val   := processSettingsLine(strings.TrimSpace(line), blog)
 		tagMap[strings.ReplaceAll(val, "\"", "")] = key
 	}
+	
+}
+
+func processMDDocument(blog Blog){
 	// Set the blog text
 	src, err := os.ReadFile("/home/stardust/anirudh/base/blogs/01 On using AI for learning stuff.md")
 	if err != nil{
@@ -217,15 +222,8 @@ func setText(key string, blog Blog, text string){
 // section.text[0] for others (paragraphs)
 func setInitialHTMLText(node *html.Node, section Section) {  
 	if node.Type == html.TextNode{
-		// if there exits more than one entry in that section - usually for pg (paragraph) tags
-		if len(section.text) > 1{
-			// Assuming we have no nesting - the structure is simple.
-			// rootElementNode will be the parent for the multiple tags we create for each of the 
-			// multiple entries in the section.text array. In each of the children of the rootElementNode 
-			// we will create a TextNode child to store the data
-			
-			node.Data = section.text[0]
-		}
+
+		node.Data = section.text[0]
 	}
 
 	for child := node.FirstChild; child != nil; child = child.NextSibling{
@@ -246,6 +244,7 @@ func processHTMLDocument(node *html.Node, tagMap SettingsMap, blog Blog){
 					flag := true
 					for _, sectionText := range blog[val].text{
 						if flag{
+							// skip the first sectionText because it has already been set by setInitialHTML
 							flag = false
 							continue
 						}
@@ -279,6 +278,10 @@ func processHTMLDocument(node *html.Node, tagMap SettingsMap, blog Blog){
 }
 
 func main(){
+	
+	// args := os.Args[1:]
+	// fmt.Printf("OS Args: %v", args)
+	
 	setUpConfigFor(bloggerHtmlFile, templateHTML)
 
 	// Pull in the settings from the settings.ini file and populate the blog map using the 
@@ -286,6 +289,30 @@ func main(){
 	blog := make(Blog)
 	tagMap := make(SettingsMap)
 	initialiseBlogSettings(blog, tagMap)
+	
+	// updateTemplate := flag.String("u", "", "Path to the HTML file to be saved as '$XDG_CONFIG_HOME/blogger/base.template.html'")
+	// inPtr := flag.String("i", ".", "Path to the directory whose HTML files are to be converted to the blog.")
+	// outPtr := flag.String("o", ".", "Path to the output directory where the blog.html are to be placed. Defaults to current directory")
+	helpPtr := flag.Bool("help",false, "Print this message.")
+
+	// Set a custom usage function
+    flag.Usage = func() {
+		fmt.Fprintf(os.Stdout, "Usage of blogger:\n",)
+        flag.PrintDefaults()
+    }
+
+    flag.Parse()
+
+	// if no arguments are provided, print the help message.
+	if len(os.Args) < 2{
+		flag.Usage()
+	}
+
+	if *helpPtr == true{
+		flag.Usage()
+	}
+	
+	processMDDocument(blog)
 
 	root, err := html.Parse(strings.NewReader(templateHTML))
 	if err != nil{
@@ -297,6 +324,11 @@ func main(){
 	if err := html.Render(&htmlBuff, root); err != nil{
 		log.Fatal(err)
 	}
+
+	if err = os.WriteFile("temp.html", htmlBuff.Bytes(), 0o644); err != nil{
+		panic("Cannot write the output to temp.html")
+	}
+	
 	// printRenderedHTML(htmlBuff.String())
 	// printBlog(blog)
 	// printTagMap(tagMap)
