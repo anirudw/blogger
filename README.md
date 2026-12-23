@@ -3,21 +3,55 @@
 
 A command line utility to batch convert blogs written in Markdown to HTML files following an html template. Make one html file that works for a blog and convert markdown blogs to that template easily.
 
-## What is what
+## How to use
 
-`settings.ini` represents the kind of the content of the blog as it maps to the required class / id in `base.template.html` as key value pairs. Blogger supports heading 6 heading levels mapped by `h1`...`h6` in html notation, `pg` for paragraphs, `bq` for block quotes. A sample ini that works with the `base.template.html` is shipped as default.
+There are two configuration files expected by blogger: settings.ini and base.template.html in the `$XDG_CONFIG_HOME/blogger/` folder. On the first installation of the utility: it creates the said config folder and sets both the files with the contents of the files of the same name found in the project root.
 
-`base.template.html` holds my blog template, for now. Contents of it and `settings.ini` are copied into `$HOME/.config/blogger/base.template.html`.
+### More about the config files:
 
-1. The template needs to have an empty line or line break ('`\n`') between significant tags. 
+1. `settings.ini` : It is a flat key-value store where key maps to the markdown and value to the class identifier in the html where the corresponding key shall be placed. Keys can be one of `h1`...`h6` (representing the standard heading levels in the markdown), `bq` (block quotes) or `pg` (paragraph).
+2. `base.template.html` : 
+It is an html file, that is used as a template for the html to be generated. The template needs to have an empty line or line break (`\n`) between significant tags. 
     ie. in the template we shall have:
-    ```html
+    
+```html
     <p class="blog-title">    
     </p>
-    ``` 
+``` 
 
     and not 
-    ```html
+
+```html
     <p class="blog-title"></p>
-    ```
-2. We assume the html output to be produce is not nested and is flat. See the `base.template.html` for the acceptable template style.
+```
+
+see the `settings.ini` and `base.template.html` which is compatible with it, to get an idea on how to create your own.
+
+## Limitations
+
+1. Only flat and simple markdowns can be converted into html. The project was mainly developed to solve one of my personal pain points, so the template is highly optimised for my workflow.
+2. No support for image or video or other multimedia content.
+
+## How to run from source:
+
+```go
+go run blogger.go -i ./example/ -o ./exampleout/
+```
+
+## Usage
+
+```console
+blogger <flag> <arg>
+```
+flags:
+```
+  -help
+    Print this message.
+
+  -i <string argument is expected>
+    Path to the directory whose HTML files are to be converted to the blog.
+
+
+  -o <string argument is expected>
+    Path to the output directory where the blog.html are to be placed. (default ".")
+```
