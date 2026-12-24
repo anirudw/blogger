@@ -54,3 +54,8 @@ flags:
   -o <string argument is expected>
     Path to the output directory where the blog.html are to be placed. (default ".")
 ```
+
+## Acknowledgments
+
+- [goldmark](https://github.com/yuin/goldmark) by [Yusuke Inuzuka](https://github.com/yuin) — [MIT License](https://github.com/yuin/goldmark/blob/v2/LICENSE)
+- [golang.org/x/net](https://github.com/golang/net) by [The Go Authors](https://go.dev/) — [BSD-3-Clause](https://github.com/golang/net/blob/master/LICENSE)
